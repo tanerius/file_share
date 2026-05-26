@@ -1,0 +1,35 @@
+# Secrets / local config
+.env
+.env.local
+*.local
+
+# Mounted volumes
+/data/
+/shared/
+
+# Local tooling
+/.claude/
+/.idea/
+/.vscode/
+
+# Compiled binaries
+/file_share
+/file_share.exe
+*.exe
+*.test
+*.out
+
+# SQLite databases (also covered by /data/, but catches stray ones)
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+
+# Go build artifacts
+/vendor/
+/dist/
+/build/
+
+# OS junk
+.DS_Store
+Thumbs.db

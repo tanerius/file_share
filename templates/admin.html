@@ -1,0 +1,111 @@
+{{define "admin.html"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>File Share Admin</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4f5f7; margin: 0; color: #222; }
+  header { background: #1f2937; color: #fff; padding: 0.75rem 1.5rem; display: flex; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 1.1rem; }
+  header form { margin: 0; }
+  header button { background: transparent; color: #fff; border: 1px solid #555; padding: 0.35rem 0.75rem; border-radius: 4px; cursor: pointer; }
+  main { max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem; }
+  .card { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); padding: 1.25rem; margin-bottom: 1.5rem; }
+  .card h2 { margin: 0 0 1rem; font-size: 1rem; }
+  .row { display: flex; gap: 0.5rem; }
+  .row input[type=text] { flex: 1; padding: 0.55rem; border: 1px solid #ccc; border-radius: 4px; font-family: ui-monospace, monospace; }
+  .row button { padding: 0.55rem 1rem; background: #1f6feb; color: #fff; border: none; border-radius: 4px; font-weight: 600; cursor: pointer; }
+  .row button:hover { background: #1858c0; }
+  .hint { color: #666; font-size: 0.8rem; margin-top: 0.4rem; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 0.6rem 0.5rem; border-bottom: 1px solid #eee; font-size: 0.9rem; vertical-align: top; }
+  th { color: #555; font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  .url { font-family: ui-monospace, monospace; font-size: 0.8rem; word-break: break-all; }
+  .copy { background: #eee; border: none; padding: 0.2rem 0.5rem; border-radius: 3px; cursor: pointer; font-size: 0.75rem; margin-left: 0.25rem; }
+  .copy:hover { background: #ddd; }
+  .badge { padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.7rem; font-weight: 600; }
+  .badge.on { background: #d1fadf; color: #1b6a36; }
+  .badge.off { background: #f0f0f0; color: #777; }
+  .badge.missing { background: #ffe0e0; color: #a33; margin-left: 0.4rem; }
+  .actions form { display: inline; }
+  .actions button { background: none; border: 1px solid #ccc; border-radius: 4px; padding: 0.3rem 0.6rem; cursor: pointer; font-size: 0.8rem; margin-right: 0.3rem; }
+  .actions button.danger { color: #a33; border-color: #f0c0c0; }
+  .actions button:hover { background: #f4f4f4; }
+  .flash { padding: 0.6rem 0.9rem; border-radius: 4px; margin-bottom: 1rem; font-size: 0.9rem; }
+  .flash.ok { background: #d1fadf; color: #1b6a36; }
+  .flash.err { background: #ffe0e0; color: #a33; }
+  .empty { color: #888; font-style: italic; padding: 0.75rem 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>File Share Admin</h1>
+  <form method="post" action="/logout"><button type="submit">Sign out</button></form>
+</header>
+<main>
+  {{if .Flash}}<div class="flash ok">{{.Flash}}</div>{{end}}
+  {{if .Error}}<div class="flash err">{{.Error}}</div>{{end}}
+
+  <section class="card">
+    <h2>Add a new link</h2>
+    <form method="post" action="/links/new" class="row">
+      <input type="text" name="file_path" placeholder="/absolute/path/to/file.zip" required>
+      <button type="submit">Create link</button>
+    </form>
+    <div class="hint">Enter an absolute path to a file on this server. The file stays where it is; a download link will point to it.</div>
+  </section>
+
+  <section class="card">
+    <h2>Links</h2>
+    {{if .Links}}
+    <table>
+      <thead>
+        <tr><th>Download URL</th><th>File</th><th>Status</th><th>Downloads</th><th>Created</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+      {{$base := .BaseURL}}
+      {{range .Links}}
+        <tr>
+          <td>
+            <div class="url" id="url-{{.ID}}">{{$base}}/d/{{.Token}}</div>
+            <button type="button" class="copy" onclick="copyURL('url-{{.ID}}', this)">Copy</button>
+          </td>
+          <td>
+            <div><strong>{{.FileName}}</strong>{{if not .Exists}}<span class="badge missing">missing</span>{{end}}</div>
+            <div class="hint">{{.FilePath}}</div>
+          </td>
+          <td>
+            {{if .Enabled}}<span class="badge on">Active</span>{{else}}<span class="badge off">Disabled</span>{{end}}
+          </td>
+          <td>{{.DownloadCount}}</td>
+          <td>{{fmtTime .CreatedAt}}</td>
+          <td class="actions">
+            <form method="post" action="/links/{{.ID}}/toggle">
+              <button type="submit">{{if .Enabled}}Disable{{else}}Enable{{end}}</button>
+            </form>
+            <form method="post" action="/links/{{.ID}}/delete" onsubmit="return confirm('Delete this link?');">
+              <button type="submit" class="danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}
+      <div class="empty">No links yet. Add one above.</div>
+    {{end}}
+  </section>
+</main>
+<script>
+function copyURL(id, btn) {
+  const text = document.getElementById(id).innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    const orig = btn.innerText;
+    btn.innerText = 'Copied!';
+    setTimeout(() => { btn.innerText = orig; }, 1200);
+  });
+}
+</script>
+</body>
+</html>
+{{end}}

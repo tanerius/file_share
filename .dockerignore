@@ -1,0 +1,12 @@
+.git
+.gitignore
+.claude
+data
+shared
+*.db
+file_share
+.env
+.env.local
+Dockerfile
+docker-compose.yml
+README.md
