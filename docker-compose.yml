@@ -1,7 +1,6 @@
 services:
   file_share:
-    build: .
-    image: file_share:latest
+    image: registry.home.tanerius.com/file_share:latest
     container_name: file_share
     ports:
       # Admin panel — keep this on a private/firewalled port.
