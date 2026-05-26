@@ -1,0 +1,26 @@
+services:
+  file_share_dev:
+    build: .
+    container_name: file_share_dev
+    ports:
+      # Admin panel — keep this on a private/firewalled port.
+      - "${ADMIN_HOST_PORT:-8080}:8080"
+      # Public download endpoint — this is what users hit.
+      - "${PUBLIC_HOST_PORT:-8081}:8081"
+    environment:
+      ADMIN_USER: ${ADMIN_USER:?ADMIN_USER must be set in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD must be set in .env}
+      ADMIN_ADDR: ":8080"
+      PUBLIC_ADDR: ":8081"
+      # Optional: if set, generated download links use this as the base
+      # (e.g. https://files.example.com). Leave empty for local dev — the
+      # admin UI will then auto-fill http://<admin-host>:<PUBLIC_HOST_PORT>.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      DB_PATH: "/data/file_share.db"
+    volumes:
+      # SQLite DB lives on the host so it survives container rebuilds.
+      - ./data:/data
+      # Files to share. Mount whatever host dir holds your files here.
+      # Inside the admin UI, refer to files by their container path, e.g. /shared/report.pdf
+      - ./shared:/shared:ro
+    restart: unless-stopped
