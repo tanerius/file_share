@@ -9,8 +9,8 @@ help: ## Show this help message
 build: ## Build all Docker images
 	docker-compose -f ./docker-compose-dev.yml build
 
-up: ## Start all services
-	docker-compose -f ./docker-compose-dev.yml up -d
+up: ## Start all services (rebuilds image so code changes take effect)
+	docker-compose -f ./docker-compose-dev.yml up -d --build
 
 down: ## Stop all services
 	docker-compose -f ./docker-compose-dev.yml down
@@ -24,11 +24,11 @@ clean: ## Stop and remove all containers, networks, and volumes
 push-registry: ## Tag and push images to registry
 	@echo "Reading version from version.json..."
 	$(eval VERSION := $(shell cat version.json | grep -o '"version": *"[^"]*"' | cut -d'"' -f4))
-	@echo "Building images..."
-	docker-compose -f ./docker-compose.yml build
-	@echo "Tagging images with version $(VERSION)..."
-	docker tag file_share:latest registry.home.tanerius.com/file_share:$(VERSION)
-	docker tag file_share:latest registry.home.tanerius.com/file_share:latest
+	@echo "Building production image $(VERSION)..."
+	docker build \
+		-t registry.home.tanerius.com/file_share:$(VERSION) \
+		-t registry.home.tanerius.com/file_share:latest \
+		.
 	@echo "Pushing images to registry..."
 	docker push registry.home.tanerius.com/file_share:$(VERSION)
 	docker push registry.home.tanerius.com/file_share:latest

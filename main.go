@@ -34,6 +34,7 @@ type App struct {
 	adminPass     string
 	sessions      *SessionStore
 	publicAddr    string
+	publicPort    string
 	publicBaseURL string
 }
 
@@ -108,6 +109,7 @@ func envOr(key, def string) string {
 func main() {
 	adminAddr := envOr("ADMIN_ADDR", ":8080")
 	publicAddr := envOr("PUBLIC_ADDR", ":8081")
+	publicPort := os.Getenv("PUBLIC_PORT")
 	publicBaseURL := strings.TrimRight(os.Getenv("PUBLIC_BASE_URL"), "/")
 	dbPath := envOr("DB_PATH", "./file_share.db")
 	adminUser := os.Getenv("ADMIN_USER")
@@ -140,6 +142,7 @@ func main() {
 		adminPass:     adminPass,
 		sessions:      NewSessionStore(8 * time.Hour),
 		publicAddr:    publicAddr,
+		publicPort:    publicPort,
 		publicBaseURL: publicBaseURL,
 	}
 
@@ -267,9 +270,16 @@ func (a *App) publicBaseURLFor(r *http.Request) string {
 	if err != nil || host == "" {
 		host = r.Host
 	}
-	_, port, err := net.SplitHostPort(a.publicAddr)
-	if err != nil || port == "" {
-		port = "8081"
+	// Prefer the externally-visible port (PUBLIC_PORT) over the internal
+	// listen port — under Docker these differ when the container's :8081 is
+	// published on a different host port.
+	port := a.publicPort
+	if port == "" {
+		var err error
+		_, port, err = net.SplitHostPort(a.publicAddr)
+		if err != nil || port == "" {
+			port = "8081"
+		}
 	}
 	return "http://" + net.JoinHostPort(host, port)
 }

@@ -16,6 +16,10 @@ services:
       # (e.g. https://files.example.com). Leave empty for local dev — the
       # admin UI will then auto-fill http://<admin-host>:<PUBLIC_HOST_PORT>.
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      # The externally-visible port to put in generated links when
+      # PUBLIC_BASE_URL is unset. Mirrors the published host port above so
+      # links point at the port users actually reach, not the container's :8081.
+      PUBLIC_PORT: ${PUBLIC_HOST_PORT:-8081}
       DB_PATH: "/data/file_share.db"
     volumes:
       # SQLite DB lives on the host so it survives container rebuilds.

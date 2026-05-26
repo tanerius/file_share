@@ -62,7 +62,8 @@ All settings come from environment variables.
 | `ADMIN_PASSWORD` | yes | — | Admin password (plaintext env var; hashed in memory before comparison) |
 | `ADMIN_ADDR` | no | `:8080` | Bind address for the admin panel. Use `127.0.0.1:8080` to lock it to localhost. |
 | `PUBLIC_ADDR` | no | `:8081` | Bind address for the public download endpoint |
-| `PUBLIC_BASE_URL` | no | auto | Base used in displayed links (e.g. `https://files.example.com`). If unset, the UI derives `http://<admin-host>:<public-port>` from the request. Set this when fronting with a domain or reverse proxy. |
+| `PUBLIC_PORT` | no | port from `PUBLIC_ADDR` | Externally-visible port used in generated links when `PUBLIC_BASE_URL` is unset. Set this when the public endpoint is published on a different host port than it listens on internally (e.g. Docker port mapping). |
+| `PUBLIC_BASE_URL` | no | auto | Base used in displayed links (e.g. `https://files.example.com`). If unset, the UI derives `http://<admin-host>:<PUBLIC_PORT>` from the request. Set this when fronting with a domain or reverse proxy. |
 | `DB_PATH` | no | `./file_share.db` | SQLite database file path |
 
 ### Docker-only variables
