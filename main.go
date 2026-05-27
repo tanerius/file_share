@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"embed"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -27,6 +28,9 @@ import (
 //go:embed templates/*.html
 var templatesFS embed.FS
 
+//go:embed version.json
+var versionJSON []byte
+
 type App struct {
 	db            *sql.DB
 	tmpl          *template.Template
@@ -36,6 +40,7 @@ type App struct {
 	publicAddr    string
 	publicPort    string
 	publicBaseURL string
+	version       string
 }
 
 type SessionStore struct {
@@ -135,6 +140,13 @@ func main() {
 		log.Fatalf("parse templates: %v", err)
 	}
 
+	var versionInfo struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(versionJSON, &versionInfo); err != nil {
+		log.Fatalf("parse version.json: %v", err)
+	}
+
 	app := &App{
 		db:            db,
 		tmpl:          tmpl,
@@ -144,6 +156,7 @@ func main() {
 		publicAddr:    publicAddr,
 		publicPort:    publicPort,
 		publicBaseURL: publicBaseURL,
+		version:       versionInfo.Version,
 	}
 
 	adminMux := http.NewServeMux()
@@ -210,7 +223,10 @@ func (a *App) handleLoginGet(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	a.render(w, "login.html", map[string]any{"Error": r.URL.Query().Get("err")})
+	a.render(w, "login.html", map[string]any{
+		"Error":   r.URL.Query().Get("err"),
+		"Version": a.version,
+	})
 }
 
 func (a *App) handleLoginPost(w http.ResponseWriter, r *http.Request) {
@@ -259,6 +275,7 @@ func (a *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		"BaseURL": a.publicBaseURLFor(r),
 		"Flash":   r.URL.Query().Get("flash"),
 		"Error":   r.URL.Query().Get("err"),
+		"Version": a.version,
 	})
 }
 

@@ -7,6 +7,7 @@
   body { font-family: system-ui, sans-serif; background: #f4f5f7; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
   .card { background: #fff; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); width: 320px; }
   h1 { margin: 0 0 1rem; font-size: 1.25rem; }
+  h1 .version { display: block; font-weight: 400; color: #9ca3af; font-size: 0.8rem; margin-top: 0.15rem; }
   label { display: block; margin-top: 0.75rem; font-size: 0.85rem; color: #555; }
   input { width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
   button { margin-top: 1rem; width: 100%; padding: 0.6rem; background: #1f6feb; color: #fff; border: none; border-radius: 4px; font-weight: 600; cursor: pointer; }
@@ -16,7 +17,7 @@
 </head>
 <body>
   <form class="card" method="post" action="/login">
-    <h1>File Share Admin</h1>
+    <h1>File Share Admin{{if .Version}}<span class="version">v{{.Version}}</span>{{end}}</h1>
     {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
     <label>Username</label>
     <input name="user" autocomplete="username" autofocus required>
