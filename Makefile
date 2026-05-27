@@ -21,15 +21,14 @@ logs: ## View logs from all services
 clean: ## Stop and remove all containers, networks, and volumes
 	docker-compose -f ./docker-compose-dev.yml down -v --rmi all
 
-push-registry: ## Tag and push images to registry
+push-registry: ## Build and push linux/amd64 image to registry
 	@echo "Reading version from version.json..."
 	$(eval VERSION := $(shell cat version.json | grep -o '"version": *"[^"]*"' | cut -d'"' -f4))
-	@echo "Building production image $(VERSION)..."
-	docker build \
+	@echo "Building and pushing linux/amd64 production image $(VERSION)..."
+	docker buildx build \
+		--platform linux/amd64 \
 		-t registry.home.tanerius.com/file_share:$(VERSION) \
 		-t registry.home.tanerius.com/file_share:latest \
+		--push \
 		.
-	@echo "Pushing images to registry..."
-	docker push registry.home.tanerius.com/file_share:$(VERSION)
-	docker push registry.home.tanerius.com/file_share:latest
 	@echo "Successfully pushed version $(VERSION) and latest to registry"
