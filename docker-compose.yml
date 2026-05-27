@@ -21,6 +21,9 @@ services:
       # links point at the port users actually reach, not the container's :8081.
       PUBLIC_PORT: ${PUBLIC_HOST_PORT:-8081}
       DB_PATH: "/data/file_share.db"
+      # Root directory the admin "browse" picker is scoped to. Set to the
+      # mount point below so the picker walks shared files, not the container.
+      BROWSE_ROOT: "/shared"
     volumes:
       # SQLite DB lives on the host so it survives container rebuilds.
       - ./data:/data
