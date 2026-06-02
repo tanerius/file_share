@@ -89,6 +89,7 @@ type Link struct {
 	CreatedAt     time.Time
 	DownloadCount int64
 	Exists        bool
+	Size          int64
 }
 
 func randomToken(n int) string {
@@ -130,6 +131,7 @@ func main() {
 
 	tmpl, err := template.New("").Funcs(template.FuncMap{
 		"fmtTime": func(t time.Time) string { return t.Local().Format("2006-01-02 15:04") },
+		"fmtSize": fmtSize,
 	}).ParseFS(templatesFS, "templates/*.html")
 	if err != nil {
 		log.Fatalf("parse templates: %v", err)
@@ -284,6 +286,19 @@ func (a *App) publicBaseURLFor(r *http.Request) string {
 	return "http://" + net.JoinHostPort(host, port)
 }
 
+func fmtSize(n int64) string {
+	const unit = 1024
+	if n < unit {
+		return fmt.Sprintf("%d B", n)
+	}
+	div, exp := int64(unit), 0
+	for x := n / unit; x >= unit; x /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
+}
+
 func (a *App) listLinks() ([]Link, error) {
 	rows, err := a.db.Query(`SELECT id, token, file_path, enabled, created_at, download_count FROM links ORDER BY id DESC`)
 	if err != nil {
@@ -301,8 +316,9 @@ func (a *App) listLinks() ([]Link, error) {
 		l.Enabled = enabled == 1
 		l.FileName = filepath.Base(l.FilePath)
 		l.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
-		if _, statErr := os.Stat(l.FilePath); statErr == nil {
+		if info, statErr := os.Stat(l.FilePath); statErr == nil {
 			l.Exists = true
+			l.Size = info.Size()
 		}
 		out = append(out, l)
 	}

@@ -60,7 +60,7 @@
     {{if .Links}}
     <table>
       <thead>
-        <tr><th>Download URL</th><th>File</th><th>Status</th><th>Downloads</th><th>Created</th><th>Actions</th></tr>
+        <tr><th>Download URL</th><th>File</th><th>Size</th><th>Status</th><th>Downloads</th><th>Created</th><th>Actions</th></tr>
       </thead>
       <tbody>
       {{$base := .BaseURL}}
@@ -74,6 +74,7 @@
             <div><strong>{{.FileName}}</strong>{{if not .Exists}}<span class="badge missing">missing</span>{{end}}</div>
             <div class="hint">{{.FilePath}}</div>
           </td>
+          <td>{{if .Exists}}{{fmtSize .Size}}{{else}}—{{end}}</td>
           <td>
             {{if .Enabled}}<span class="badge on">Active</span>{{else}}<span class="badge off">Disabled</span>{{end}}
           </td>
