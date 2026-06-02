@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"embed"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -16,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,6 +29,9 @@ import (
 //go:embed templates/*.html
 var templatesFS embed.FS
 
+//go:embed version.json
+var versionJSON []byte
+
 type App struct {
 	db            *sql.DB
 	tmpl          *template.Template
@@ -36,6 +41,8 @@ type App struct {
 	publicAddr    string
 	publicPort    string
 	publicBaseURL string
+	browseRoot    string
+	version       string
 }
 
 type SessionStore struct {
@@ -113,6 +120,10 @@ func main() {
 	publicPort := os.Getenv("PUBLIC_PORT")
 	publicBaseURL := strings.TrimRight(os.Getenv("PUBLIC_BASE_URL"), "/")
 	dbPath := envOr("DB_PATH", "./file_share.db")
+	browseRoot, err := filepath.Abs(envOr("BROWSE_ROOT", "."))
+	if err != nil {
+		log.Fatalf("resolve BROWSE_ROOT: %v", err)
+	}
 	adminUser := os.Getenv("ADMIN_USER")
 	adminPass := os.Getenv("ADMIN_PASSWORD")
 	if adminUser == "" || adminPass == "" {
@@ -131,10 +142,17 @@ func main() {
 
 	tmpl, err := template.New("").Funcs(template.FuncMap{
 		"fmtTime": func(t time.Time) string { return t.Local().Format("2006-01-02 15:04") },
-		"fmtSize": fmtSize,
+		"fmtSize": humanSize,
 	}).ParseFS(templatesFS, "templates/*.html")
 	if err != nil {
 		log.Fatalf("parse templates: %v", err)
+	}
+
+	var versionInfo struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(versionJSON, &versionInfo); err != nil {
+		log.Fatalf("parse version.json: %v", err)
 	}
 
 	app := &App{
@@ -146,6 +164,8 @@ func main() {
 		publicAddr:    publicAddr,
 		publicPort:    publicPort,
 		publicBaseURL: publicBaseURL,
+		browseRoot:    browseRoot,
+		version:       versionInfo.Version,
 	}
 
 	adminMux := http.NewServeMux()
@@ -153,6 +173,7 @@ func main() {
 	adminMux.HandleFunc("POST /login", app.handleLoginPost)
 	adminMux.HandleFunc("POST /logout", app.handleLogout)
 	adminMux.HandleFunc("GET /{$}", app.requireAuth(app.handleAdmin))
+	adminMux.HandleFunc("GET /browse", app.requireAuth(app.handleBrowse))
 	adminMux.HandleFunc("POST /links/new", app.requireAuth(app.handleLinkNew))
 	adminMux.HandleFunc("POST /links/{id}/toggle", app.requireAuth(app.handleLinkToggle))
 	adminMux.HandleFunc("POST /links/{id}/delete", app.requireAuth(app.handleLinkDelete))
@@ -212,7 +233,10 @@ func (a *App) handleLoginGet(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	a.render(w, "login.html", map[string]any{"Error": r.URL.Query().Get("err")})
+	a.render(w, "login.html", map[string]any{
+		"Error":   r.URL.Query().Get("err"),
+		"Version": a.version,
+	})
 }
 
 func (a *App) handleLoginPost(w http.ResponseWriter, r *http.Request) {
@@ -261,7 +285,132 @@ func (a *App) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		"BaseURL": a.publicBaseURLFor(r),
 		"Flash":   r.URL.Query().Get("flash"),
 		"Error":   r.URL.Query().Get("err"),
+		"Version": a.version,
 	})
+}
+
+type browseEntry struct {
+	Name    string
+	Rel     string
+	AbsPath string
+	IsDir   bool
+	Size    int64
+	ModTime time.Time
+}
+
+type browseCrumb struct {
+	Name string
+	Rel  string
+}
+
+func (a *App) handleBrowse(w http.ResponseWriter, r *http.Request) {
+	rel := cleanBrowseRel(r.URL.Query().Get("dir"))
+	target := a.browseRoot
+	if rel != "" {
+		target = filepath.Join(a.browseRoot, rel)
+	}
+	if !withinRoot(a.browseRoot, target) {
+		http.Redirect(w, r, "/browse", http.StatusSeeOther)
+		return
+	}
+	info, err := os.Stat(target)
+	if err != nil || !info.IsDir() {
+		http.Redirect(w, r, "/?err="+urlEscape("Browse target not accessible"), http.StatusSeeOther)
+		return
+	}
+	entries, err := os.ReadDir(target)
+	if err != nil {
+		http.Redirect(w, r, "/?err="+urlEscape("Read directory: "+err.Error()), http.StatusSeeOther)
+		return
+	}
+	var dirs, files []browseEntry
+	for _, e := range entries {
+		name := e.Name()
+		be := browseEntry{
+			Name:    name,
+			Rel:     filepath.Join(rel, name),
+			AbsPath: filepath.Join(target, name),
+			IsDir:   e.IsDir(),
+		}
+		if fi, err := e.Info(); err == nil {
+			be.Size = fi.Size()
+			be.ModTime = fi.ModTime()
+		}
+		if be.IsDir {
+			dirs = append(dirs, be)
+		} else {
+			files = append(files, be)
+		}
+	}
+	sort.Slice(dirs, func(i, j int) bool { return strings.ToLower(dirs[i].Name) < strings.ToLower(dirs[j].Name) })
+	sort.Slice(files, func(i, j int) bool { return strings.ToLower(files[i].Name) < strings.ToLower(files[j].Name) })
+
+	var crumbs []browseCrumb
+	if rel != "" {
+		parts := strings.Split(rel, string(os.PathSeparator))
+		acc := ""
+		for _, p := range parts {
+			if acc == "" {
+				acc = p
+			} else {
+				acc = filepath.Join(acc, p)
+			}
+			crumbs = append(crumbs, browseCrumb{Name: p, Rel: acc})
+		}
+	}
+	parentRel := ""
+	if rel != "" {
+		parentRel = filepath.Dir(rel)
+		if parentRel == "." {
+			parentRel = ""
+		}
+	}
+
+	a.render(w, "browse.html", map[string]any{
+		"Root":      a.browseRoot,
+		"Rel":       rel,
+		"Crumbs":    crumbs,
+		"Dirs":      dirs,
+		"Files":     files,
+		"HasParent": rel != "",
+		"ParentRel": parentRel,
+		"Version":   a.version,
+	})
+}
+
+// cleanBrowseRel turns a user-supplied "dir" query value into a safe,
+// root-relative path. It strips leading slashes and any ".." segments by
+// resolving via filepath.Clean on a "/"-anchored copy.
+func cleanBrowseRel(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	cleaned := filepath.Clean("/" + raw)
+	rel := strings.TrimPrefix(cleaned, string(os.PathSeparator))
+	if rel == "." {
+		return ""
+	}
+	return rel
+}
+
+func withinRoot(root, target string) bool {
+	if target == root {
+		return true
+	}
+	return strings.HasPrefix(target, root+string(os.PathSeparator))
+}
+
+func humanSize(n int64) string {
+	const unit = 1024
+	if n < unit {
+		return fmt.Sprintf("%d B", n)
+	}
+	div, exp := int64(unit), 0
+	for v := n / unit; v >= unit; v /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
 }
 
 func (a *App) publicBaseURLFor(r *http.Request) string {
@@ -284,19 +433,6 @@ func (a *App) publicBaseURLFor(r *http.Request) string {
 		}
 	}
 	return "http://" + net.JoinHostPort(host, port)
-}
-
-func fmtSize(n int64) string {
-	const unit = 1024
-	if n < unit {
-		return fmt.Sprintf("%d B", n)
-	}
-	div, exp := int64(unit), 0
-	for x := n / unit; x >= unit; x /= unit {
-		div *= unit
-		exp++
-	}
-	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
 }
 
 func (a *App) listLinks() ([]Link, error) {

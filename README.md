@@ -65,6 +65,7 @@ All settings come from environment variables.
 | `PUBLIC_PORT` | no | port from `PUBLIC_ADDR` | Externally-visible port used in generated links when `PUBLIC_BASE_URL` is unset. Set this when the public endpoint is published on a different host port than it listens on internally (e.g. Docker port mapping). |
 | `PUBLIC_BASE_URL` | no | auto | Base used in displayed links (e.g. `https://files.example.com`). If unset, the UI derives `http://<admin-host>:<PUBLIC_PORT>` from the request. Set this when fronting with a domain or reverse proxy. |
 | `DB_PATH` | no | `./file_share.db` | SQLite database file path |
+| `BROWSE_ROOT` | no | `.` (process CWD) | Root directory the admin "browse" picker is scoped to. The picker refuses to navigate above it. Inside Docker this is set to `/shared`. |
 
 ### Docker-only variables
 
@@ -78,7 +79,7 @@ These only apply to `docker-compose.yml`:
 ## Usage
 
 1. **Sign in** at the admin URL using the credentials from `.env`.
-2. **Add a link** by entering an absolute path to a file. The path must point to a regular file the process can read.
+2. **Add a link** by entering an absolute path to a file, or click **browse the file tree** to pick one from `BROWSE_ROOT`. The path must point to a regular file the process can read.
 3. **Copy** the generated download URL and share it. It uses the public port / `PUBLIC_BASE_URL` — never the admin host.
 4. **Disable** a link to make it return 404 without losing the row (you can re-enable it later).
 5. **Delete** removes the row entirely; the URL is dead and the token cannot be guessed back.
